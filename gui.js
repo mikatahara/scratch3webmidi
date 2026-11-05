@@ -83113,7 +83113,8 @@ const builtinExtensions = {
   boost: () => __webpack_require__(/*! ../extensions/scratch3_boost */ "../scratch-vm/src/extensions/scratch3_boost/index.js"),
   gdxfor: () => __webpack_require__(/*! ../extensions/scratch3_gdx_for */ "../scratch-vm/src/extensions/scratch3_gdx_for/index.js"),
   webmidi: () => __webpack_require__(/*! ../extensions/scratch3_webmidi */ "../scratch-vm/src/extensions/scratch3_webmidi/index.js"),
-  gamepad: () => __webpack_require__(/*! ../extensions/scratch3_gamepad */ "../scratch-vm/src/extensions/scratch3_gamepad/index.js")
+  gamepad: () => __webpack_require__(/*! ../extensions/scratch3_gamepad */ "../scratch-vm/src/extensions/scratch3_gamepad/index.js"),
+  webaudio: () => __webpack_require__(/*! ../extensions/scratch3_webaudio */ "../scratch-vm/src/extensions/scratch3_webaudio/index.js")
 };
 
 /**
@@ -93734,6 +93735,245 @@ module.exports = {
   scratchDegrees,
   scratchAtan2
 };
+
+/***/ },
+
+/***/ "../scratch-vm/src/extensions/scratch3_webaudio/index.js"
+/*!***************************************************************!*\
+  !*** ../scratch-vm/src/extensions/scratch3_webaudio/index.js ***!
+  \***************************************************************/
+(module, __unused_webpack_exports, __webpack_require__) {
+
+const ArgumentType = __webpack_require__(/*! ../../extension-support/argument-type */ "../scratch-vm/src/extension-support/argument-type.js");
+const BlockType = __webpack_require__(/*! ../../extension-support/block-type */ "../scratch-vm/src/extension-support/block-type.js");
+const Cast = __webpack_require__(/*! ../../util/cast */ "../scratch-vm/src/util/cast.js");
+const log = __webpack_require__(/*! ../../util/log */ "../scratch-vm/src/util/log.js");
+const formatMessage = __webpack_require__(/*! format-message */ "../scratch-vm/node_modules/format-message/index.js");
+
+/**
+ * Icon svg to be displayed at the left edge of each extension block, encoded as a data URI.
+ * @type {string}
+ */
+// eslint-disable-next-line max-len
+//const blockIconURI = 'data:image/svg+xml;base64,PHN2ZyB2ZXJzaW9uPSIxLjEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHdpZHRoPSIzOS43NjU3MSIgaGVpZ2h0PSIzOS40Nzc0MyI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoLTIxNi4yNTkzMiwtMTYwLjM3NjE0KSI+PGcgZGF0YS1wYXBlci1kYXRhPSJ7JnF1b3Q7aXNQYWludGluZ0xheWVyJnF1b3Q7OnRydWV9IiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9Im5vbnplcm8iIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSJub25lIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2UtZGFzaGFycmF5PSIiIHN0cm9rZS1kYXNob2Zmc2V0PSIwIiBmb250LWZhbWlseT0ibm9uZSIgZm9udC13ZWlnaHQ9Im5vbmUiIGZvbnQtc2l6ZT0ibm9uZSIgdGV4dC1hbmNob3I9Im5vbmUiIHN0eWxlPSJtaXgtYmxlbmQtbW9kZTogbm9ybWFsIj48cGF0aCBkPSJNMjE3LjI1OTMyLDE5OC44NTM1N3YtMzcuNDc3NDNoMzcuNzY1NzF2MzcuNDc3NDN6IiBkYXRhLXBhcGVyLWRhdGE9InsmcXVvdDtvcmlnUG9zJnF1b3Q7Om51bGx9IiBmaWxsPSIjOTk2NmZmIiBzdHJva2U9IiMwMDAwMDAiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHRyYW5zZm9ybT0idHJhbnNsYXRlKDIyMy4wMjUwOCwxODYuODMzKSBzY2FsZSgwLjUsMC41KSIgZm9udC1zaXplPSI0MCIgeG1sOnNwYWNlPSJwcmVzZXJ2ZSIgZGF0YS1wYXBlci1kYXRhPSJ7JnF1b3Q7b3JpZ1BvcyZxdW90OzpudWxsfSIgZmlsbD0iI2RmZDllOSIgZmlsbC1ydWxlPSJub256ZXJvIiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLWRhc2hhcnJheT0iIiBzdHJva2UtZGFzaG9mZnNldD0iMCIgZm9udC1mYW1pbHk9IlNhbnMgU2VyaWYiIGZvbnQtd2VpZ2h0PSJub3JtYWwiIHRleHQtYW5jaG9yPSJzdGFydCIgc3R5bGU9Im1peC1ibGVuZC1tb2RlOiBub3JtYWwiPjx0c3BhbiB4PSIwIiBkeT0iMCI+R1A8L3RzcGFuPjwvdGV4dD48L2c+PC9nPjwvc3ZnPg==';
+const blockIconURI = 'data:image/png;base64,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';
+/**
+ * Icon svg to be displayed in the category menu, encoded as a data URI.
+ * @type {string}
+ */
+// eslint-disable-next-line max-len
+/*
+const menuIconURI = 'data:image/svg+xml;base64,PHN2ZyB2ZXJzaW9uPSIxLjEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHdpZHRoPSIzOS43NjU3MSIgaGVpZ2h0PSIzOS40Nzc0MyI+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoLTIxNi4yNTkzMiwtMTYwLjM3NjE0KSI+PGcgZGF0YS1wYXBlci1kYXRhPSJ7JnF1b3Q7aXNQYWludGluZ0xheWVyJnF1b3Q7OnRydWV9IiBmaWxsPSJub25lIiBmaWxsLXJ1bGU9Im5vbnplcm8iIHN0cm9rZT0ibm9uZSIgc3Ryb2tlLXdpZHRoPSJub25lIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIgc3Ryb2tlLW1pdGVybGltaXQ9IjEwIiBzdHJva2UtZGFzaGFycmF5PSIiIHN0cm9rZS1kYXNob2Zmc2V0PSIwIiBmb250LWZhbWlseT0ibm9uZSIgZm9udC13ZWlnaHQ9Im5vbmUiIGZvbnQtc2l6ZT0ibm9uZSIgdGV4dC1hbmNob3I9Im5vbmUiIHN0eWxlPSJtaXgtYmxlbmQtbW9kZTogbm9ybWFsIj48Zz48cGF0aCBkPSJNMjE3LjI1OTMyLDE5OC44NTM1N3YtMzcuNDc3NDNoMzcuNzY1NzF2MzcuNDc3NDN6IiBkYXRhLXBhcGVyLWRhdGE9InsmcXVvdDtvcmlnUG9zJnF1b3Q7Om51bGx9IiBmaWxsPSIjZmY2Njk3IiBzdHJva2U9IiMwMDAwMDAiIHN0cm9rZS13aWR0aD0iMiIvPjx0ZXh0IHRyYW5zZm9ybT0idHJhbnNsYXRlKDIyMy4wMjUwOCwxODYuODMzKSBzY2FsZSgwLjUsMC41KSIgZm9udC1zaXplPSI0MCIgeG1sOnNwYWNlPSJwcmVzZXJ2ZSIgZGF0YS1wYXBlci1kYXRhPSJ7JnF1b3Q7b3JpZ1BvcyZxdW90OzpudWxsfSIgZmlsbD0iI2RmZDllOSIgZmlsbC1ydWxlPSJub256ZXJvIiBzdHJva2U9Im5vbmUiIHN0cm9rZS13aWR0aD0iMSIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiIHN0cm9rZS1taXRlcmxpbWl0PSIxMCIgc3Ryb2tlLWRhc2hhcnJheT0iIiBzdHJva2UtZGFzaG9mZnNldD0iMCIgZm9udC1mYW1pbHk9IlNhbnMgU2VyaWYiIGZvbnQtd2VpZ2h0PSJub3JtYWwiIHRleHQtYW5jaG9yPSJzdGFydCIgc3R5bGU9Im1peC1ibGVuZC1tb2RlOiBub3JtYWwiPjx0c3BhbiB4PSIwIiBkeT0iMCI+R1A8L3RzcGFuPjwvdGV4dD48L2c+PC9nPjwvZz48L3N2Zz4=';
+*/
+const menuIconURI = 'data:image/png;base64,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';
+
+/**
+ * Class for the new blocks in Scratch 3.0
+ * @param {Runtime} runtime - the runtime instantiating this block package.
+ * @constructor
+ */
+
+const OnOFFList = {
+  List_ON: 'ON',
+  List_OFF: 'OFF'
+};
+let mAudioContext;
+let osc440;
+let osc220;
+let gain440;
+let gain220;
+let merger;
+function mStart440() {
+  if (osc440 == null) return;
+  gain440.gain.value = 1.0;
+}
+function mStop440() {
+  if (osc440 == null) return;
+  gain440.gain.value = 0.0;
+}
+function mStart220() {
+  if (osc220 == null) return;
+  gain220.gain.value = 1.0;
+}
+function mStop220() {
+  if (osc220 == null) return;
+  gain220.gain.value = 0.0;
+}
+function mSetfreq(cfreq) {
+  if (osc220 == null) return;
+  osc220.frequency.value = cfreq;
+}
+class Scratch3WebAudio {
+  constructor(runtime) {
+    /**
+     * The runtime instantiating this block package.
+     * @type {Runtime}
+     */
+    this.runtime = runtime;
+    mAudioContext = new AudioContext();
+    osc440 = mAudioContext.createOscillator();
+    osc440.type = "square";
+    osc440.frequency.value = 440;
+    gain440 = mAudioContext.createGain();
+    gain440.gain.value = 0.0;
+    osc440.connect(gain440);
+    osc220 = mAudioContext.createOscillator();
+    osc220.type = "square";
+    osc220.frequency.value = 220;
+    gain220 = mAudioContext.createGain();
+    gain220.gain.value = 0.0;
+    osc220.connect(gain220);
+    merger = mAudioContext.createChannelMerger(2);
+    gain440.connect(merger, 0, 0);
+    gain220.connect(merger, 0, 1);
+    merger.connect(mAudioContext.destination);
+    osc440.start();
+    osc220.start();
+
+    // window.requestAnimationFrame(mStartGamePad);
+    //this._onTargetCreated = this._onTargetCreated.bind(this);
+    //this.runtime.on('targetWasCreated', this._onTargetCreated);
+  }
+
+  /**
+   * @returns {object} metadata for this extension and its blocks.
+   */
+  getInfo() {
+    return {
+      id: 'WebAudio',
+      name: formatMessage({
+        id: 'WebAudio API for Scratch3',
+        default: 'びりびり',
+        description: 'Label for the webaudio extension category'
+      }),
+      menuIconURI: menuIconURI,
+      blockIconURI: blockIconURI,
+      blocks: [/* （注意）formatMessage - default の先頭が数字440ではダメ */
+      /*                {
+                          opcode: 's_440',
+                          text: formatMessage({
+                              id: 'webaudio.s_440',
+                              default: 'ビリビリ[n_event]',
+                              description: '440Hz oscillator on/off'
+                          }),
+                          blockType: BlockType.COMMAND,
+                          arguments: {
+                              n_event: {
+                                  type: ArgumentType.STRING,
+                                  menu: 'onofflist',
+                                  defaultValue: OnOFFList.List_ON
+                              }
+                          }
+                      },*/
+
+      {
+        opcode: 's_440_on',
+        text: formatMessage({
+          id: 'webaudio.s_440_on',
+          default: 'びりびりスタート',
+          description: '440Hz oscillator on'
+        }),
+        blockType: BlockType.COMMAND
+      }, {
+        opcode: 's_440_off',
+        text: formatMessage({
+          id: 'webaudio.s_440_off',
+          default: 'びりびりストップ',
+          description: '440Hz oscillator off'
+        }),
+        blockType: BlockType.COMMAND
+      }, {
+        opcode: 's_220_on',
+        text: formatMessage({
+          id: 'webaudio.s_220_on',
+          default: ' ぴかぴかスタート',
+          description: '220Hz oscillator on'
+        }),
+        blockType: BlockType.COMMAND
+      }, {
+        opcode: 's_220_off',
+        text: formatMessage({
+          id: 'webaudio.s_220_off',
+          default: 'ぴかぴかストップ',
+          description: '220Hz oscillator off'
+        }),
+        blockType: BlockType.COMMAND
+      }, {
+        opcode: 's_Freq',
+        text: formatMessage({
+          id: 'webaudio.s_Freq',
+          default: 'はやさ [freq]',
+          description: 'oscillator frequency'
+        }),
+        blockType: BlockType.COMMAND,
+        arguments: {
+          freq: {
+            type: ArgumentType.NUMBER,
+            defaultValue: 10
+          }
+        }
+      }],
+      /* ================================	*/
+      menus: {
+        onofflist: {
+          acceptReporters: true,
+          items: this._initOnOFFList()
+        }
+      }
+    };
+  }
+
+  /* ================================	*/
+  /**
+    * Initialize event parameters menu with localized strings
+    * @returns {array} of the localized text and values for each menu element
+    * @private
+    */
+  _initOnOFFList() {
+    return [{
+      text: formatMessage({
+        id: 'webaudio.eventlist.list_on',
+        default: 'ON',
+        description: 'label for event for webaudio extension'
+      }),
+      value: OnOFFList.List_ON
+    }, {
+      text: formatMessage({
+        id: 'webaudio.eventlist.list_off',
+        default: 'OFF',
+        description: 'label for event for webaudio extension'
+      }),
+      value: OnOFFList.List_OFF
+    }];
+  }
+
+  /* ================================	*/
+  // BUTTON X- Y- A- B-
+
+  s_Freq(args) {
+    let lfreq = args.freq;
+    if (lfreq < 0.1) lfreq = 0.1;else if (lfreq > 100) lfreq = 100;
+    mSetfreq(lfreq);
+    return true;
+  }
+  s_440_on() {
+    mStart440();
+    return true;
+  }
+  s_440_off() {
+    mStop440();
+    return true;
+  }
+  s_220_on() {
+    mStart220();
+    return true;
+  }
+  s_220_off() {
+    mStop220();
+    return true;
+  }
+}
+module.exports = Scratch3WebAudio;
 
 /***/ },
 
@@ -158917,33 +159157,37 @@ __webpack_require__.r(__webpack_exports__);
 /* harmony import */ var _webmidi_webmidi_small_png__WEBPACK_IMPORTED_MODULE_5__ = __webpack_require__(/*! ./webmidi/webmidi-small.png */ "./src/lib/libraries/extensions/webmidi/webmidi-small.png");
 /* harmony import */ var _gamepad_gamepadext_png__WEBPACK_IMPORTED_MODULE_6__ = __webpack_require__(/*! ./gamepad/gamepadext.png */ "./src/lib/libraries/extensions/gamepad/gamepadext.png");
 /* harmony import */ var _gamepad_gamepadextmin_png__WEBPACK_IMPORTED_MODULE_7__ = __webpack_require__(/*! ./gamepad/gamepadextmin.png */ "./src/lib/libraries/extensions/gamepad/gamepadextmin.png");
-/* harmony import */ var _pen_pen_png__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__(/*! ./pen/pen.png */ "./src/lib/libraries/extensions/pen/pen.png");
-/* harmony import */ var _pen_pen_small_svg__WEBPACK_IMPORTED_MODULE_9__ = __webpack_require__(/*! ./pen/pen-small.svg */ "./src/lib/libraries/extensions/pen/pen-small.svg");
-/* harmony import */ var _videoSensing_video_sensing_png__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__(/*! ./videoSensing/video-sensing.png */ "./src/lib/libraries/extensions/videoSensing/video-sensing.png");
-/* harmony import */ var _videoSensing_video_sensing_small_svg__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__(/*! ./videoSensing/video-sensing-small.svg */ "./src/lib/libraries/extensions/videoSensing/video-sensing-small.svg");
-/* harmony import */ var _text2speech_text2speech_png__WEBPACK_IMPORTED_MODULE_12__ = __webpack_require__(/*! ./text2speech/text2speech.png */ "./src/lib/libraries/extensions/text2speech/text2speech.png");
-/* harmony import */ var _text2speech_text2speech_small_svg__WEBPACK_IMPORTED_MODULE_13__ = __webpack_require__(/*! ./text2speech/text2speech-small.svg */ "./src/lib/libraries/extensions/text2speech/text2speech-small.svg");
-/* harmony import */ var _translate_translate_png__WEBPACK_IMPORTED_MODULE_14__ = __webpack_require__(/*! ./translate/translate.png */ "./src/lib/libraries/extensions/translate/translate.png");
-/* harmony import */ var _translate_translate_small_png__WEBPACK_IMPORTED_MODULE_15__ = __webpack_require__(/*! ./translate/translate-small.png */ "./src/lib/libraries/extensions/translate/translate-small.png");
-/* harmony import */ var _makeymakey_makeymakey_png__WEBPACK_IMPORTED_MODULE_16__ = __webpack_require__(/*! ./makeymakey/makeymakey.png */ "./src/lib/libraries/extensions/makeymakey/makeymakey.png");
-/* harmony import */ var _makeymakey_makeymakey_small_svg__WEBPACK_IMPORTED_MODULE_17__ = __webpack_require__(/*! ./makeymakey/makeymakey-small.svg */ "./src/lib/libraries/extensions/makeymakey/makeymakey-small.svg");
-/* harmony import */ var _microbit_microbit_png__WEBPACK_IMPORTED_MODULE_18__ = __webpack_require__(/*! ./microbit/microbit.png */ "./src/lib/libraries/extensions/microbit/microbit.png");
-/* harmony import */ var _microbit_microbit_small_svg__WEBPACK_IMPORTED_MODULE_19__ = __webpack_require__(/*! ./microbit/microbit-small.svg */ "./src/lib/libraries/extensions/microbit/microbit-small.svg");
-/* harmony import */ var _microbit_microbit_illustration_svg__WEBPACK_IMPORTED_MODULE_20__ = __webpack_require__(/*! ./microbit/microbit-illustration.svg */ "./src/lib/libraries/extensions/microbit/microbit-illustration.svg");
-/* harmony import */ var _ev3_ev3_png__WEBPACK_IMPORTED_MODULE_21__ = __webpack_require__(/*! ./ev3/ev3.png */ "./src/lib/libraries/extensions/ev3/ev3.png");
-/* harmony import */ var _ev3_ev3_small_svg__WEBPACK_IMPORTED_MODULE_22__ = __webpack_require__(/*! ./ev3/ev3-small.svg */ "./src/lib/libraries/extensions/ev3/ev3-small.svg");
-/* harmony import */ var _ev3_ev3_hub_illustration_svg__WEBPACK_IMPORTED_MODULE_23__ = __webpack_require__(/*! ./ev3/ev3-hub-illustration.svg */ "./src/lib/libraries/extensions/ev3/ev3-hub-illustration.svg");
-/* harmony import */ var _wedo2_wedo_png__WEBPACK_IMPORTED_MODULE_24__ = __webpack_require__(/*! ./wedo2/wedo.png */ "./src/lib/libraries/extensions/wedo2/wedo.png");
-/* harmony import */ var _wedo2_wedo_small_svg__WEBPACK_IMPORTED_MODULE_25__ = __webpack_require__(/*! ./wedo2/wedo-small.svg */ "./src/lib/libraries/extensions/wedo2/wedo-small.svg");
-/* harmony import */ var _wedo2_wedo_illustration_svg__WEBPACK_IMPORTED_MODULE_26__ = __webpack_require__(/*! ./wedo2/wedo-illustration.svg */ "./src/lib/libraries/extensions/wedo2/wedo-illustration.svg");
-/* harmony import */ var _wedo2_wedo_button_illustration_svg__WEBPACK_IMPORTED_MODULE_27__ = __webpack_require__(/*! ./wedo2/wedo-button-illustration.svg */ "./src/lib/libraries/extensions/wedo2/wedo-button-illustration.svg");
-/* harmony import */ var _boost_boost_png__WEBPACK_IMPORTED_MODULE_28__ = __webpack_require__(/*! ./boost/boost.png */ "./src/lib/libraries/extensions/boost/boost.png");
-/* harmony import */ var _boost_boost_small_svg__WEBPACK_IMPORTED_MODULE_29__ = __webpack_require__(/*! ./boost/boost-small.svg */ "./src/lib/libraries/extensions/boost/boost-small.svg");
-/* harmony import */ var _boost_boost_illustration_svg__WEBPACK_IMPORTED_MODULE_30__ = __webpack_require__(/*! ./boost/boost-illustration.svg */ "./src/lib/libraries/extensions/boost/boost-illustration.svg");
-/* harmony import */ var _boost_boost_button_illustration_svg__WEBPACK_IMPORTED_MODULE_31__ = __webpack_require__(/*! ./boost/boost-button-illustration.svg */ "./src/lib/libraries/extensions/boost/boost-button-illustration.svg");
-/* harmony import */ var _gdxfor_gdxfor_png__WEBPACK_IMPORTED_MODULE_32__ = __webpack_require__(/*! ./gdxfor/gdxfor.png */ "./src/lib/libraries/extensions/gdxfor/gdxfor.png");
-/* harmony import */ var _gdxfor_gdxfor_small_svg__WEBPACK_IMPORTED_MODULE_33__ = __webpack_require__(/*! ./gdxfor/gdxfor-small.svg */ "./src/lib/libraries/extensions/gdxfor/gdxfor-small.svg");
-/* harmony import */ var _gdxfor_gdxfor_illustration_svg__WEBPACK_IMPORTED_MODULE_34__ = __webpack_require__(/*! ./gdxfor/gdxfor-illustration.svg */ "./src/lib/libraries/extensions/gdxfor/gdxfor-illustration.svg");
+/* harmony import */ var _webaudio_wabaudioext_png__WEBPACK_IMPORTED_MODULE_8__ = __webpack_require__(/*! ./webaudio/wabaudioext.png */ "./src/lib/libraries/extensions/webaudio/wabaudioext.png");
+/* harmony import */ var _webaudio_wabaudioextmin_png__WEBPACK_IMPORTED_MODULE_9__ = __webpack_require__(/*! ./webaudio/wabaudioextmin.png */ "./src/lib/libraries/extensions/webaudio/wabaudioextmin.png");
+/* harmony import */ var _pen_pen_png__WEBPACK_IMPORTED_MODULE_10__ = __webpack_require__(/*! ./pen/pen.png */ "./src/lib/libraries/extensions/pen/pen.png");
+/* harmony import */ var _pen_pen_small_svg__WEBPACK_IMPORTED_MODULE_11__ = __webpack_require__(/*! ./pen/pen-small.svg */ "./src/lib/libraries/extensions/pen/pen-small.svg");
+/* harmony import */ var _videoSensing_video_sensing_png__WEBPACK_IMPORTED_MODULE_12__ = __webpack_require__(/*! ./videoSensing/video-sensing.png */ "./src/lib/libraries/extensions/videoSensing/video-sensing.png");
+/* harmony import */ var _videoSensing_video_sensing_small_svg__WEBPACK_IMPORTED_MODULE_13__ = __webpack_require__(/*! ./videoSensing/video-sensing-small.svg */ "./src/lib/libraries/extensions/videoSensing/video-sensing-small.svg");
+/* harmony import */ var _text2speech_text2speech_png__WEBPACK_IMPORTED_MODULE_14__ = __webpack_require__(/*! ./text2speech/text2speech.png */ "./src/lib/libraries/extensions/text2speech/text2speech.png");
+/* harmony import */ var _text2speech_text2speech_small_svg__WEBPACK_IMPORTED_MODULE_15__ = __webpack_require__(/*! ./text2speech/text2speech-small.svg */ "./src/lib/libraries/extensions/text2speech/text2speech-small.svg");
+/* harmony import */ var _translate_translate_png__WEBPACK_IMPORTED_MODULE_16__ = __webpack_require__(/*! ./translate/translate.png */ "./src/lib/libraries/extensions/translate/translate.png");
+/* harmony import */ var _translate_translate_small_png__WEBPACK_IMPORTED_MODULE_17__ = __webpack_require__(/*! ./translate/translate-small.png */ "./src/lib/libraries/extensions/translate/translate-small.png");
+/* harmony import */ var _makeymakey_makeymakey_png__WEBPACK_IMPORTED_MODULE_18__ = __webpack_require__(/*! ./makeymakey/makeymakey.png */ "./src/lib/libraries/extensions/makeymakey/makeymakey.png");
+/* harmony import */ var _makeymakey_makeymakey_small_svg__WEBPACK_IMPORTED_MODULE_19__ = __webpack_require__(/*! ./makeymakey/makeymakey-small.svg */ "./src/lib/libraries/extensions/makeymakey/makeymakey-small.svg");
+/* harmony import */ var _microbit_microbit_png__WEBPACK_IMPORTED_MODULE_20__ = __webpack_require__(/*! ./microbit/microbit.png */ "./src/lib/libraries/extensions/microbit/microbit.png");
+/* harmony import */ var _microbit_microbit_small_svg__WEBPACK_IMPORTED_MODULE_21__ = __webpack_require__(/*! ./microbit/microbit-small.svg */ "./src/lib/libraries/extensions/microbit/microbit-small.svg");
+/* harmony import */ var _microbit_microbit_illustration_svg__WEBPACK_IMPORTED_MODULE_22__ = __webpack_require__(/*! ./microbit/microbit-illustration.svg */ "./src/lib/libraries/extensions/microbit/microbit-illustration.svg");
+/* harmony import */ var _ev3_ev3_png__WEBPACK_IMPORTED_MODULE_23__ = __webpack_require__(/*! ./ev3/ev3.png */ "./src/lib/libraries/extensions/ev3/ev3.png");
+/* harmony import */ var _ev3_ev3_small_svg__WEBPACK_IMPORTED_MODULE_24__ = __webpack_require__(/*! ./ev3/ev3-small.svg */ "./src/lib/libraries/extensions/ev3/ev3-small.svg");
+/* harmony import */ var _ev3_ev3_hub_illustration_svg__WEBPACK_IMPORTED_MODULE_25__ = __webpack_require__(/*! ./ev3/ev3-hub-illustration.svg */ "./src/lib/libraries/extensions/ev3/ev3-hub-illustration.svg");
+/* harmony import */ var _wedo2_wedo_png__WEBPACK_IMPORTED_MODULE_26__ = __webpack_require__(/*! ./wedo2/wedo.png */ "./src/lib/libraries/extensions/wedo2/wedo.png");
+/* harmony import */ var _wedo2_wedo_small_svg__WEBPACK_IMPORTED_MODULE_27__ = __webpack_require__(/*! ./wedo2/wedo-small.svg */ "./src/lib/libraries/extensions/wedo2/wedo-small.svg");
+/* harmony import */ var _wedo2_wedo_illustration_svg__WEBPACK_IMPORTED_MODULE_28__ = __webpack_require__(/*! ./wedo2/wedo-illustration.svg */ "./src/lib/libraries/extensions/wedo2/wedo-illustration.svg");
+/* harmony import */ var _wedo2_wedo_button_illustration_svg__WEBPACK_IMPORTED_MODULE_29__ = __webpack_require__(/*! ./wedo2/wedo-button-illustration.svg */ "./src/lib/libraries/extensions/wedo2/wedo-button-illustration.svg");
+/* harmony import */ var _boost_boost_png__WEBPACK_IMPORTED_MODULE_30__ = __webpack_require__(/*! ./boost/boost.png */ "./src/lib/libraries/extensions/boost/boost.png");
+/* harmony import */ var _boost_boost_small_svg__WEBPACK_IMPORTED_MODULE_31__ = __webpack_require__(/*! ./boost/boost-small.svg */ "./src/lib/libraries/extensions/boost/boost-small.svg");
+/* harmony import */ var _boost_boost_illustration_svg__WEBPACK_IMPORTED_MODULE_32__ = __webpack_require__(/*! ./boost/boost-illustration.svg */ "./src/lib/libraries/extensions/boost/boost-illustration.svg");
+/* harmony import */ var _boost_boost_button_illustration_svg__WEBPACK_IMPORTED_MODULE_33__ = __webpack_require__(/*! ./boost/boost-button-illustration.svg */ "./src/lib/libraries/extensions/boost/boost-button-illustration.svg");
+/* harmony import */ var _gdxfor_gdxfor_png__WEBPACK_IMPORTED_MODULE_34__ = __webpack_require__(/*! ./gdxfor/gdxfor.png */ "./src/lib/libraries/extensions/gdxfor/gdxfor.png");
+/* harmony import */ var _gdxfor_gdxfor_small_svg__WEBPACK_IMPORTED_MODULE_35__ = __webpack_require__(/*! ./gdxfor/gdxfor-small.svg */ "./src/lib/libraries/extensions/gdxfor/gdxfor-small.svg");
+/* harmony import */ var _gdxfor_gdxfor_illustration_svg__WEBPACK_IMPORTED_MODULE_36__ = __webpack_require__(/*! ./gdxfor/gdxfor-illustration.svg */ "./src/lib/libraries/extensions/gdxfor/gdxfor-illustration.svg");
+
+
 
 
 
@@ -159012,6 +159256,19 @@ __webpack_require__.r(__webpack_exports__);
   featured: true
 }, {
   name: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
+    defaultMessage: "WebAudio",
+    id: "gui.extension.webaudio.name"
+  }),
+  extensionId: 'webaudio',
+  iconURL: _webaudio_wabaudioext_png__WEBPACK_IMPORTED_MODULE_8__,
+  insetIconURL: _webaudio_wabaudioextmin_png__WEBPACK_IMPORTED_MODULE_9__,
+  description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
+    defaultMessage: "using WebAudio",
+    id: "gui.extension.webaudio.description"
+  }),
+  featured: true
+}, {
+  name: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Music",
     id: "gui.extension.music.name"
   }),
@@ -159029,8 +159286,8 @@ __webpack_require__.r(__webpack_exports__);
     id: "gui.extension.pen.name"
   }),
   extensionId: 'pen',
-  iconURL: _pen_pen_png__WEBPACK_IMPORTED_MODULE_8__,
-  insetIconURL: _pen_pen_small_svg__WEBPACK_IMPORTED_MODULE_9__,
+  iconURL: _pen_pen_png__WEBPACK_IMPORTED_MODULE_10__,
+  insetIconURL: _pen_pen_small_svg__WEBPACK_IMPORTED_MODULE_11__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Draw with your sprites.",
     id: "gui.extension.pen.description"
@@ -159042,8 +159299,8 @@ __webpack_require__.r(__webpack_exports__);
     id: "gui.extension.videosensing.name"
   }),
   extensionId: 'videoSensing',
-  iconURL: _videoSensing_video_sensing_png__WEBPACK_IMPORTED_MODULE_10__,
-  insetIconURL: _videoSensing_video_sensing_small_svg__WEBPACK_IMPORTED_MODULE_11__,
+  iconURL: _videoSensing_video_sensing_png__WEBPACK_IMPORTED_MODULE_12__,
+  insetIconURL: _videoSensing_video_sensing_small_svg__WEBPACK_IMPORTED_MODULE_13__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Sense motion with the camera.",
     id: "gui.extension.videosensing.description"
@@ -159056,8 +159313,8 @@ __webpack_require__.r(__webpack_exports__);
   }),
   extensionId: 'text2speech',
   collaborator: 'Amazon Web Services',
-  iconURL: _text2speech_text2speech_png__WEBPACK_IMPORTED_MODULE_12__,
-  insetIconURL: _text2speech_text2speech_small_svg__WEBPACK_IMPORTED_MODULE_13__,
+  iconURL: _text2speech_text2speech_png__WEBPACK_IMPORTED_MODULE_14__,
+  insetIconURL: _text2speech_text2speech_small_svg__WEBPACK_IMPORTED_MODULE_15__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Make your projects talk.",
     id: "gui.extension.text2speech.description"
@@ -159071,8 +159328,8 @@ __webpack_require__.r(__webpack_exports__);
   }),
   extensionId: 'translate',
   collaborator: 'Google',
-  iconURL: _translate_translate_png__WEBPACK_IMPORTED_MODULE_14__,
-  insetIconURL: _translate_translate_small_png__WEBPACK_IMPORTED_MODULE_15__,
+  iconURL: _translate_translate_png__WEBPACK_IMPORTED_MODULE_16__,
+  insetIconURL: _translate_translate_small_png__WEBPACK_IMPORTED_MODULE_17__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Translate text into many languages.",
     id: "gui.extension.translate.description"
@@ -159083,8 +159340,8 @@ __webpack_require__.r(__webpack_exports__);
   name: 'Makey Makey',
   extensionId: 'makeymakey',
   collaborator: 'JoyLabz',
-  iconURL: _makeymakey_makeymakey_png__WEBPACK_IMPORTED_MODULE_16__,
-  insetIconURL: _makeymakey_makeymakey_small_svg__WEBPACK_IMPORTED_MODULE_17__,
+  iconURL: _makeymakey_makeymakey_png__WEBPACK_IMPORTED_MODULE_18__,
+  insetIconURL: _makeymakey_makeymakey_small_svg__WEBPACK_IMPORTED_MODULE_19__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Make anything into a key.",
     id: "gui.extension.makeymakey.description"
@@ -159094,8 +159351,8 @@ __webpack_require__.r(__webpack_exports__);
   name: 'micro:bit',
   extensionId: 'microbit',
   collaborator: 'micro:bit',
-  iconURL: _microbit_microbit_png__WEBPACK_IMPORTED_MODULE_18__,
-  insetIconURL: _microbit_microbit_small_svg__WEBPACK_IMPORTED_MODULE_19__,
+  iconURL: _microbit_microbit_png__WEBPACK_IMPORTED_MODULE_20__,
+  insetIconURL: _microbit_microbit_small_svg__WEBPACK_IMPORTED_MODULE_21__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connect your projects with the world.",
     id: "gui.extension.microbit.description"
@@ -159106,8 +159363,8 @@ __webpack_require__.r(__webpack_exports__);
   internetConnectionRequired: true,
   launchPeripheralConnectionFlow: true,
   useAutoScan: false,
-  connectionIconURL: _microbit_microbit_illustration_svg__WEBPACK_IMPORTED_MODULE_20__,
-  connectionSmallIconURL: _microbit_microbit_small_svg__WEBPACK_IMPORTED_MODULE_19__,
+  connectionIconURL: _microbit_microbit_illustration_svg__WEBPACK_IMPORTED_MODULE_22__,
+  connectionSmallIconURL: _microbit_microbit_small_svg__WEBPACK_IMPORTED_MODULE_21__,
   connectingMessage: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connecting",
     id: "gui.extension.microbit.connectingMessage"
@@ -159117,8 +159374,8 @@ __webpack_require__.r(__webpack_exports__);
   name: 'LEGO MINDSTORMS EV3',
   extensionId: 'ev3',
   collaborator: 'LEGO',
-  iconURL: _ev3_ev3_png__WEBPACK_IMPORTED_MODULE_21__,
-  insetIconURL: _ev3_ev3_small_svg__WEBPACK_IMPORTED_MODULE_22__,
+  iconURL: _ev3_ev3_png__WEBPACK_IMPORTED_MODULE_23__,
+  insetIconURL: _ev3_ev3_small_svg__WEBPACK_IMPORTED_MODULE_24__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Build interactive robots and more.",
     id: "gui.extension.ev3.description"
@@ -159129,8 +159386,8 @@ __webpack_require__.r(__webpack_exports__);
   internetConnectionRequired: true,
   launchPeripheralConnectionFlow: true,
   useAutoScan: false,
-  connectionIconURL: _ev3_ev3_hub_illustration_svg__WEBPACK_IMPORTED_MODULE_23__,
-  connectionSmallIconURL: _ev3_ev3_small_svg__WEBPACK_IMPORTED_MODULE_22__,
+  connectionIconURL: _ev3_ev3_hub_illustration_svg__WEBPACK_IMPORTED_MODULE_25__,
+  connectionSmallIconURL: _ev3_ev3_small_svg__WEBPACK_IMPORTED_MODULE_24__,
   connectingMessage: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connecting. Make sure the pin on your EV3 is set to 1234.",
     id: "gui.extension.ev3.connectingMessage"
@@ -159140,8 +159397,8 @@ __webpack_require__.r(__webpack_exports__);
   name: 'LEGO BOOST',
   extensionId: 'boost',
   collaborator: 'LEGO',
-  iconURL: _boost_boost_png__WEBPACK_IMPORTED_MODULE_28__,
-  insetIconURL: _boost_boost_small_svg__WEBPACK_IMPORTED_MODULE_29__,
+  iconURL: _boost_boost_png__WEBPACK_IMPORTED_MODULE_30__,
+  insetIconURL: _boost_boost_small_svg__WEBPACK_IMPORTED_MODULE_31__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Bring robotic creations to life.",
     id: "gui.extension.boost.description"
@@ -159152,9 +159409,9 @@ __webpack_require__.r(__webpack_exports__);
   internetConnectionRequired: true,
   launchPeripheralConnectionFlow: true,
   useAutoScan: true,
-  connectionIconURL: _boost_boost_illustration_svg__WEBPACK_IMPORTED_MODULE_30__,
-  connectionSmallIconURL: _boost_boost_small_svg__WEBPACK_IMPORTED_MODULE_29__,
-  connectionTipIconURL: _boost_boost_button_illustration_svg__WEBPACK_IMPORTED_MODULE_31__,
+  connectionIconURL: _boost_boost_illustration_svg__WEBPACK_IMPORTED_MODULE_32__,
+  connectionSmallIconURL: _boost_boost_small_svg__WEBPACK_IMPORTED_MODULE_31__,
+  connectionTipIconURL: _boost_boost_button_illustration_svg__WEBPACK_IMPORTED_MODULE_33__,
   connectingMessage: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connecting",
     id: "gui.extension.boost.connectingMessage"
@@ -159164,8 +159421,8 @@ __webpack_require__.r(__webpack_exports__);
   name: 'LEGO Education WeDo 2.0',
   extensionId: 'wedo2',
   collaborator: 'LEGO',
-  iconURL: _wedo2_wedo_png__WEBPACK_IMPORTED_MODULE_24__,
-  insetIconURL: _wedo2_wedo_small_svg__WEBPACK_IMPORTED_MODULE_25__,
+  iconURL: _wedo2_wedo_png__WEBPACK_IMPORTED_MODULE_26__,
+  insetIconURL: _wedo2_wedo_small_svg__WEBPACK_IMPORTED_MODULE_27__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Build with motors and sensors.",
     id: "gui.extension.wedo2.description"
@@ -159176,9 +159433,9 @@ __webpack_require__.r(__webpack_exports__);
   internetConnectionRequired: true,
   launchPeripheralConnectionFlow: true,
   useAutoScan: true,
-  connectionIconURL: _wedo2_wedo_illustration_svg__WEBPACK_IMPORTED_MODULE_26__,
-  connectionSmallIconURL: _wedo2_wedo_small_svg__WEBPACK_IMPORTED_MODULE_25__,
-  connectionTipIconURL: _wedo2_wedo_button_illustration_svg__WEBPACK_IMPORTED_MODULE_27__,
+  connectionIconURL: _wedo2_wedo_illustration_svg__WEBPACK_IMPORTED_MODULE_28__,
+  connectionSmallIconURL: _wedo2_wedo_small_svg__WEBPACK_IMPORTED_MODULE_27__,
+  connectionTipIconURL: _wedo2_wedo_button_illustration_svg__WEBPACK_IMPORTED_MODULE_29__,
   connectingMessage: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connecting",
     id: "gui.extension.wedo2.connectingMessage"
@@ -159188,8 +159445,8 @@ __webpack_require__.r(__webpack_exports__);
   name: 'Go Direct Force & Acceleration',
   extensionId: 'gdxfor',
   collaborator: 'Vernier',
-  iconURL: _gdxfor_gdxfor_png__WEBPACK_IMPORTED_MODULE_32__,
-  insetIconURL: _gdxfor_gdxfor_small_svg__WEBPACK_IMPORTED_MODULE_33__,
+  iconURL: _gdxfor_gdxfor_png__WEBPACK_IMPORTED_MODULE_34__,
+  insetIconURL: _gdxfor_gdxfor_small_svg__WEBPACK_IMPORTED_MODULE_35__,
   description: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Sense push, pull, motion, and spin.",
     id: "gui.extension.gdxfor.description"
@@ -159200,8 +159457,8 @@ __webpack_require__.r(__webpack_exports__);
   internetConnectionRequired: true,
   launchPeripheralConnectionFlow: true,
   useAutoScan: false,
-  connectionIconURL: _gdxfor_gdxfor_illustration_svg__WEBPACK_IMPORTED_MODULE_34__,
-  connectionSmallIconURL: _gdxfor_gdxfor_small_svg__WEBPACK_IMPORTED_MODULE_33__,
+  connectionIconURL: _gdxfor_gdxfor_illustration_svg__WEBPACK_IMPORTED_MODULE_36__,
+  connectionSmallIconURL: _gdxfor_gdxfor_small_svg__WEBPACK_IMPORTED_MODULE_35__,
   connectingMessage: /*#__PURE__*/react__WEBPACK_IMPORTED_MODULE_0__.createElement(react_intl__WEBPACK_IMPORTED_MODULE_1__.FormattedMessage, {
     defaultMessage: "Connecting",
     id: "gui.extension.gdxfor.connectingMessage"
@@ -421480,6 +421737,28 @@ module.exports = "data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGlu
 
 "use strict";
 module.exports = __webpack_require__.p + "static/assets/video-sensing.bd3bec8a8f45ebbf5e1d.png";
+
+/***/ },
+
+/***/ "./src/lib/libraries/extensions/webaudio/wabaudioext.png"
+/*!***************************************************************!*\
+  !*** ./src/lib/libraries/extensions/webaudio/wabaudioext.png ***!
+  \***************************************************************/
+(module, __unused_webpack_exports, __webpack_require__) {
+
+"use strict";
+module.exports = __webpack_require__.p + "static/assets/wabaudioext.8c92c2e116fb01acfb7f.png";
+
+/***/ },
+
+/***/ "./src/lib/libraries/extensions/webaudio/wabaudioextmin.png"
+/*!******************************************************************!*\
+  !*** ./src/lib/libraries/extensions/webaudio/wabaudioextmin.png ***!
+  \******************************************************************/
+(module, __unused_webpack_exports, __webpack_require__) {
+
+"use strict";
+module.exports = __webpack_require__.p + "static/assets/wabaudioextmin.7ee729e6b052164d6a15.png";
 
 /***/ },
 
