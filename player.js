@@ -93777,7 +93777,7 @@ const OnOFFList = {
   List_ON: 'ON',
   List_OFF: 'OFF'
 };
-let mAudioContext;
+let mAudioContext = null;
 let osc440;
 let osc220;
 let gain440;
@@ -93803,6 +93803,27 @@ function mSetfreq(cfreq) {
   if (osc220 == null) return;
   osc220.frequency.value = cfreq;
 }
+function prepareAudioAPI() {
+  mAudioContext = new AudioContext();
+  osc440 = mAudioContext.createOscillator();
+  osc440.type = "square";
+  osc440.frequency.value = 440;
+  gain440 = mAudioContext.createGain();
+  gain440.gain.value = 0.0;
+  osc440.connect(gain440);
+  osc220 = mAudioContext.createOscillator();
+  osc220.type = "square";
+  osc220.frequency.value = 220;
+  gain220 = mAudioContext.createGain();
+  gain220.gain.value = 0.0;
+  osc220.connect(gain220);
+  merger = mAudioContext.createChannelMerger(2);
+  gain440.connect(merger, 0, 0);
+  gain220.connect(merger, 0, 1);
+  merger.connect(mAudioContext.destination);
+  osc440.start();
+  osc220.start();
+}
 class Scratch3WebAudio {
   constructor(runtime) {
     /**
@@ -93810,66 +93831,26 @@ class Scratch3WebAudio {
      * @type {Runtime}
      */
     this.runtime = runtime;
-    mAudioContext = new AudioContext();
-    osc440 = mAudioContext.createOscillator();
-    osc440.type = "square";
-    osc440.frequency.value = 440;
-    gain440 = mAudioContext.createGain();
-    gain440.gain.value = 0.0;
-    osc440.connect(gain440);
-    osc220 = mAudioContext.createOscillator();
-    osc220.type = "square";
-    osc220.frequency.value = 220;
-    gain220 = mAudioContext.createGain();
-    gain220.gain.value = 0.0;
-    osc220.connect(gain220);
-    merger = mAudioContext.createChannelMerger(2);
-    gain440.connect(merger, 0, 0);
-    gain220.connect(merger, 0, 1);
-    merger.connect(mAudioContext.destination);
-    osc440.start();
-    osc220.start();
-
-    // window.requestAnimationFrame(mStartGamePad);
-    //this._onTargetCreated = this._onTargetCreated.bind(this);
-    //this.runtime.on('targetWasCreated', this._onTargetCreated);
   }
 
   /**
    * @returns {object} metadata for this extension and its blocks.
    */
   getInfo() {
+    console.log("getInfo");
     return {
-      id: 'WebAudio',
+      id: 'webaudio',
       name: formatMessage({
-        id: 'WebAudio API for Scratch3',
+        id: 'Web Audio for Scratch3',
         default: 'びりびり',
         description: 'Label for the webaudio extension category'
       }),
       menuIconURI: menuIconURI,
       blockIconURI: blockIconURI,
-      blocks: [/* （注意）formatMessage - default の先頭が数字440ではダメ */
-      /*                {
-                          opcode: 's_440',
-                          text: formatMessage({
-                              id: 'webaudio.s_440',
-                              default: 'ビリビリ[n_event]',
-                              description: '440Hz oscillator on/off'
-                          }),
-                          blockType: BlockType.COMMAND,
-                          arguments: {
-                              n_event: {
-                                  type: ArgumentType.STRING,
-                                  menu: 'onofflist',
-                                  defaultValue: OnOFFList.List_ON
-                              }
-                          }
-                      },*/
-
-      {
+      blocks: [{
         opcode: 's_440_on',
         text: formatMessage({
-          id: 'webaudio.s_440_on',
+          id: 's_440_on',
           default: 'びりびりスタート',
           description: '440Hz oscillator on'
         }),
@@ -93877,7 +93858,7 @@ class Scratch3WebAudio {
       }, {
         opcode: 's_440_off',
         text: formatMessage({
-          id: 'webaudio.s_440_off',
+          id: 's_440_off',
           default: 'びりびりストップ',
           description: '440Hz oscillator off'
         }),
@@ -93885,23 +93866,23 @@ class Scratch3WebAudio {
       }, {
         opcode: 's_220_on',
         text: formatMessage({
-          id: 'webaudio.s_220_on',
-          default: ' ぴかぴかスタート',
+          id: 's_220_on',
+          default: 'ライトスタート',
           description: '220Hz oscillator on'
         }),
         blockType: BlockType.COMMAND
       }, {
         opcode: 's_220_off',
         text: formatMessage({
-          id: 'webaudio.s_220_off',
-          default: 'ぴかぴかストップ',
+          id: 's_220_off',
+          default: 'ライトストップ',
           description: '220Hz oscillator off'
         }),
         blockType: BlockType.COMMAND
       }, {
-        opcode: 's_Freq',
+        opcode: 's_220_freq',
         text: formatMessage({
-          id: 'webaudio.s_Freq',
+          id: 's_220_freq',
           default: 'はやさ [freq]',
           description: 'oscillator frequency'
         }),
@@ -93946,33 +93927,36 @@ class Scratch3WebAudio {
       value: OnOFFList.List_OFF
     }];
   }
-
-  /* ================================	*/
-  // BUTTON X- Y- A- B-
-
-  s_Freq(args) {
+  s_220_freq(args) {
     let lfreq = args.freq;
-    if (lfreq < 0.1) lfreq = 0.1;else if (lfreq > 100) lfreq = 100;
+    if (lfreq < 0.2) lfreq = 0.2;else if (lfreq > 100) lfreq = 100;
     mSetfreq(lfreq);
     return true;
   }
   s_440_on() {
+    if (mAudioContext == null) prepareAudioAPI();
     mStart440();
     return true;
   }
   s_440_off() {
+    if (mAudioContext == null) prepareAudioAPI();
     mStop440();
     return true;
   }
   s_220_on() {
+    if (mAudioContext == null) prepareAudioAPI();
     mStart220();
     return true;
   }
   s_220_off() {
+    if (mAudioContext == null) prepareAudioAPI();
     mStop220();
     return true;
   }
 }
+
+//Scratch.extensions.register(new Scratch3WebAudio());
+
 module.exports = Scratch3WebAudio;
 
 /***/ },
