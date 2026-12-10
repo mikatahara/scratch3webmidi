@@ -93799,21 +93799,37 @@ function mStop220() {
   if (osc220 == null) return;
   gain220.gain.value = 0.0;
 }
-function mSetfreq(cfreq) {
+function mSetfreq220(cfreq) {
   if (osc220 == null) return;
   osc220.frequency.value = cfreq;
 }
-function prepareAudioAPI() {
+function mSetfreq440(cfreq) {
+  if (osc440 == null) return;
+  osc440.frequency.value = cfreq;
+}
+async function initializeAudio() {
+  if (!mAudioContext || mAudioContext.state === "closed") {
+    mAudioContext = new AudioContext();
+  }
+  if (navigator.audioSession) {
+    navigator.audioSession.type = "ambient";
+    await new Promise(resolve => setTimeout(resolve, 100));
+    navigator.audioSession.type = "playback";
+  }
+  await mAudioContext.resume();
+}
+async function prepareAudioAPI() {
   mAudioContext = new AudioContext();
+  initializeAudio();
   osc440 = mAudioContext.createOscillator();
   osc440.type = "square";
-  osc440.frequency.value = 440;
+  osc440.frequency.value = 100;
   gain440 = mAudioContext.createGain();
   gain440.gain.value = 0.0;
   osc440.connect(gain440);
   osc220 = mAudioContext.createOscillator();
   osc220.type = "square";
-  osc220.frequency.value = 220;
+  osc220.frequency.value = 100;
   gain220 = mAudioContext.createGain();
   gain220.gain.value = 0.0;
   osc220.connect(gain220);
@@ -93823,6 +93839,9 @@ function prepareAudioAPI() {
   merger.connect(mAudioContext.destination);
   osc440.start();
   osc220.start();
+  if (mAudioContext.state === "interrupted" || mAudioContext.state === "suspended") {
+    await mAudioContext.resume();
+  }
 }
 class Scratch3WebAudio {
   constructor(runtime) {
@@ -93864,6 +93883,20 @@ class Scratch3WebAudio {
         }),
         blockType: BlockType.COMMAND
       }, {
+        opcode: 's_440_freq',
+        text: formatMessage({
+          id: 's_440_freq',
+          default: 'びりびりはやさ [freq]',
+          description: 'oscillator frequency'
+        }),
+        blockType: BlockType.COMMAND,
+        arguments: {
+          freq: {
+            type: ArgumentType.NUMBER,
+            defaultValue: 100
+          }
+        }
+      }, {
         opcode: 's_220_on',
         text: formatMessage({
           id: 's_220_on',
@@ -93883,14 +93916,14 @@ class Scratch3WebAudio {
         opcode: 's_220_freq',
         text: formatMessage({
           id: 's_220_freq',
-          default: 'はやさ [freq]',
+          default: 'ライトはやさ [freq]',
           description: 'oscillator frequency'
         }),
         blockType: BlockType.COMMAND,
         arguments: {
           freq: {
             type: ArgumentType.NUMBER,
-            defaultValue: 10
+            defaultValue: 100
           }
         }
       }],
@@ -93929,19 +93962,25 @@ class Scratch3WebAudio {
   }
   s_220_freq(args) {
     let lfreq = args.freq;
-    if (lfreq < 0.2) lfreq = 0.2;else if (lfreq > 100) lfreq = 100;
-    mSetfreq(lfreq);
+    if (lfreq < 0.2) lfreq = 0.2;else if (lfreq > 1000) lfreq = 1000;
+    mSetfreq220(lfreq);
+    return true;
+  }
+  s_440_freq(args) {
+    let lfreq = args.freq;
+    if (lfreq < 0.2) lfreq = 0.2;else if (lfreq > 1000) lfreq = 1000;
+    mSetfreq440(lfreq);
     return true;
   }
   s_440_on() {
     if (mAudioContext == null) prepareAudioAPI();
     mStart440();
-    return true;
+    return mAudioContext.state;
   }
   s_440_off() {
     if (mAudioContext == null) prepareAudioAPI();
     mStop440();
-    return true;
+    return mAudioContext.currentTime;
   }
   s_220_on() {
     if (mAudioContext == null) prepareAudioAPI();
@@ -147309,6 +147348,8 @@ const _excluded = ["assetHost", "cloudHost", "error", "isError", "isScratchDeskt
 function _extends() { return _extends = Object.assign ? Object.assign.bind() : function (n) { for (var e = 1; e < arguments.length; e++) { var t = arguments[e]; for (var r in t) ({}).hasOwnProperty.call(t, r) && (n[r] = t[r]); } return n; }, _extends.apply(null, arguments); }
 function _objectWithoutProperties(e, t) { if (null == e) return {}; var o, r, i = _objectWithoutPropertiesLoose(e, t); if (Object.getOwnPropertySymbols) { var n = Object.getOwnPropertySymbols(e); for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]); } return i; }
 function _objectWithoutPropertiesLoose(r, e) { if (null == r) return {}; var t = {}; for (var n in r) if ({}.hasOwnProperty.call(r, n)) { if (-1 !== e.indexOf(n)) continue; t[n] = r[n]; } return t; }
+function asyncGeneratorStep(n, t, e, r, o, a, c) { try { var i = n[a](c), u = i.value; } catch (n) { return void e(n); } i.done ? t(u) : Promise.resolve(u).then(r, o); }
+function _asyncToGenerator(n) { return function () { var t = this, e = arguments; return new Promise(function (r, o) { var a = n.apply(t, e); function _next(n) { asyncGeneratorStep(a, r, o, _next, _throw, "next", n); } function _throw(n) { asyncGeneratorStep(a, r, o, _next, _throw, "throw", n); } _next(void 0); }); }; }
 
 
 
@@ -147349,10 +147390,57 @@ const setProjectIdMetadata = projectId => {
 };
 class GUI extends react__WEBPACK_IMPORTED_MODULE_1__.Component {
   componentDidMount() {
-    (0,_lib_isScratchDesktop_js__WEBPACK_IMPORTED_MODULE_24__.setIsScratchDesktop)(this.props.isScratchDesktop);
-    this.props.onStorageInit(_lib_storage__WEBPACK_IMPORTED_MODULE_18__["default"]);
-    this.props.onVmInit(this.props.vm);
-    setProjectIdMetadata(this.props.projectId);
+    var _this = this;
+    return _asyncToGenerator(function* () {
+      (0,_lib_isScratchDesktop_js__WEBPACK_IMPORTED_MODULE_24__.setIsScratchDesktop)(_this.props.isScratchDesktop);
+      _this.props.onStorageInit(_lib_storage__WEBPACK_IMPORTED_MODULE_18__["default"]);
+      _this.props.onVmInit(_this.props.vm);
+      setProjectIdMetadata(_this.props.projectId);
+
+      // URLパラメータからプロジェクトを取得
+      const params = new URLSearchParams(window.location.search);
+      const project = params.get('project');
+
+      // プロジェクト一覧
+      const projects = {
+        fuusen: './sb3/fuusen_base.sb3',
+        jump: './sb3/jump_example_4.sb3',
+        shooting: './sb3/shooting_base.sb3',
+        ex1: './sb3/experiment1.sb3',
+        ex2: './sb3/experiment2.sb3',
+        ex3: './sb3/experiment3.sb3',
+        ex4: './sb3/experiment4.sb3',
+        ex5: './sb3/experiment5.sb3',
+        ex6: './sb3/experiment6.sb3'
+      };
+
+      // 指定がなければ従来のプロジェクト
+      const projectUrl = projects[project] || './sb3/default.sb3';
+      try {
+        // VMの初期化処理との競合を避ける
+        yield new Promise(resolve => setTimeout(resolve, 100));
+        const response = yield fetch(projectUrl);
+        if (!response.ok) {
+          throw new Error("HTTP ".concat(response.status));
+        }
+        const buffer = yield response.arrayBuffer();
+        yield _this.props.vm.loadProject(buffer);
+        console.log('Project loaded:', projectUrl);
+      } catch (error) {
+        console.error('Project loading failed:', error);
+      }
+
+      //    fetch(projectUrl)
+      //            .then(r => {
+      //                if (!r.ok) {
+      //                    throw new Error(`HTTP ${r.status}`);
+      //                }
+      //               return r.arrayBuffer();
+      //            })
+      //            .then(buf => this.props.vm.loadProject(buf))
+      //            .then(() => console.log('✅ load success:', projectUrl))
+      //            .catch(e => console.error('❌ load failed', e));
+    })();
   }
   componentDidUpdate(prevProps) {
     if (this.props.projectId !== prevProps.projectId) {
@@ -155506,8 +155594,13 @@ __webpack_require__.r(__webpack_exports__);
  * @param {Array.string} supportedLocales An array of supported locale codes.
  * @return {string} the preferred locale
  */
+//const detectLocale = supportedLocales => {
+//    return 'ja-Hira';
+//    return 'ja';
+//};
+
 const detectLocale = supportedLocales => {
-  let locale = 'en'; // default
+  let locale = 'ja-Hira'; // default
   let browserLocale = window.navigator.userLanguage || window.navigator.language;
   browserLocale = browserLocale.toLowerCase();
   // try to set locale from browserLocale
@@ -209318,10 +209411,10 @@ Blockly.ScratchMsgs.locales["ja"] =
     "CONTROL_REPEATUNTIL": "%1 まで繰り返す",
     "CONTROL_WHILE": "%1 の間繰り返す",
     "CONTROL_FOREACH": "%2 の要素を %1 に入れて繰り返す",
-    "CONTROL_STARTASCLONE": "クローンされたとき",
-    "CONTROL_CREATECLONEOF": "%1 のクローンを作る",
+    "CONTROL_STARTASCLONE": "コピーされたとき",
+    "CONTROL_CREATECLONEOF": "%1 のコピーを作る",
     "CONTROL_CREATECLONEOF_MYSELF": "自分自身",
-    "CONTROL_DELETETHISCLONE": "このクローンを削除する",
+    "CONTROL_DELETETHISCLONE": "このコピーを削除する",
     "CONTROL_COUNTER": "カウンター",
     "CONTROL_INCRCOUNTER": "カウンターに足す",
     "CONTROL_CLEARCOUNTER": "カウンターをクリアする",
@@ -209409,27 +209502,27 @@ Blockly.ScratchMsgs.locales["ja"] =
     "MOTION_TURNRIGHT": "%1 %2 度回す",
     "MOTION_POINTINDIRECTION": "%1 度に向ける",
     "MOTION_POINTTOWARDS": "%1 へ向ける",
-    "MOTION_POINTTOWARDS_POINTER": "マウスのポインター",
+    "MOTION_POINTTOWARDS_POINTER": "マウスクリック",
     "MOTION_POINTTOWARDS_RANDOM": "どれかの向き",
     "MOTION_GOTO": "%1 へ行く",
-    "MOTION_GOTO_POINTER": "マウスのポインター",
+    "MOTION_GOTO_POINTER": "マウスクリック",
     "MOTION_GOTO_RANDOM": "どこかの場所",
-    "MOTION_GOTOXY": "x座標を %1 、y座標を %2 にする",
-    "MOTION_GLIDESECSTOXY": "%1 秒でx座標を %2 に、y座標を %3 に変える",
+    "MOTION_GOTOXY": "横方向を %1 、縦方向を %2 にする",
+    "MOTION_GLIDESECSTOXY": "%1 秒で横方向を %2 に、縦方向を %3 に変える",
     "MOTION_GLIDETO": "%1 秒で %2 へ行く",
-    "MOTION_GLIDETO_POINTER": "マウスのポインター",
+    "MOTION_GLIDETO_POINTER": "マウスクリック",
     "MOTION_GLIDETO_RANDOM": "どこかの場所",
-    "MOTION_CHANGEXBY": "x座標を %1 ずつ変える",
-    "MOTION_SETX": "x座標を %1 にする",
-    "MOTION_CHANGEYBY": "y座標を %1 ずつ変える",
-    "MOTION_SETY": "y座標を %1 にする",
+    "MOTION_CHANGEXBY": "横方向を %1 ずつ変える",
+    "MOTION_SETX": "横方向を %1 にする",
+    "MOTION_CHANGEYBY": "縦方向を %1 ずつ変える",
+    "MOTION_SETY": "縦方向を %1 にする",
     "MOTION_IFONEDGEBOUNCE": "もし端に着いたら、跳ね返る",
     "MOTION_SETROTATIONSTYLE": "回転方法を %1 にする",
     "MOTION_SETROTATIONSTYLE_LEFTRIGHT": "左右のみ",
     "MOTION_SETROTATIONSTYLE_DONTROTATE": "回転しない",
     "MOTION_SETROTATIONSTYLE_ALLAROUND": "自由に回転",
-    "MOTION_XPOSITION": "x座標",
-    "MOTION_YPOSITION": "y座標",
+    "MOTION_XPOSITION": "横方向",
+    "MOTION_YPOSITION": "縦方向",
     "MOTION_DIRECTION": "向き",
     "MOTION_SCROLLRIGHT": "右に %1 スクロールする",
     "MOTION_SCROLLUP": "上に %1 スクロールする",
@@ -209479,19 +209572,19 @@ Blockly.ScratchMsgs.locales["ja"] =
     "OPERATORS_MATHOP_10EXP": "10 ^",
     "PROCEDURES_DEFINITION": "定義 %1",
     "SENSING_TOUCHINGOBJECT": "%1 に触れた",
-    "SENSING_TOUCHINGOBJECT_POINTER": "マウスのポインター",
+    "SENSING_TOUCHINGOBJECT_POINTER": "マウスクリック",
     "SENSING_TOUCHINGOBJECT_EDGE": "端",
     "SENSING_TOUCHINGCOLOR": "%1 色に触れた",
     "SENSING_COLORISTOUCHINGCOLOR": "%1 色が %2 色に触れた",
     "SENSING_DISTANCETO": "%1 までの距離",
-    "SENSING_DISTANCETO_POINTER": "マウスのポインター",
+    "SENSING_DISTANCETO_POINTER": "マウスクリック",
     "SENSING_ASKANDWAIT": "%1 と聞いて待つ",
     "SENSING_ASK_TEXT": "あなたの名前は何ですか?",
     "SENSING_ANSWER": "答え",
     "SENSING_KEYPRESSED": "%1 キーが押された",
     "SENSING_MOUSEDOWN": "マウスが押された",
-    "SENSING_MOUSEX": "マウスのx座標",
-    "SENSING_MOUSEY": "マウスのy座標",
+    "SENSING_MOUSEX": "マウスの横方向",
+    "SENSING_MOUSEY": "マウスの縦方向",
     "SENSING_SETDRAGMODE": "ドラッグ %1 ようにする",
     "SENSING_SETDRAGMODE_DRAGGABLE": "できる",
     "SENSING_SETDRAGMODE_NOTDRAGGABLE": "できない",
@@ -209500,8 +209593,8 @@ Blockly.ScratchMsgs.locales["ja"] =
     "SENSING_TIMER": "タイマー",
     "SENSING_RESETTIMER": "タイマーをリセット",
     "SENSING_OF": "%2 の %1",
-    "SENSING_OF_XPOSITION": "x座標",
-    "SENSING_OF_YPOSITION": "y座標",
+    "SENSING_OF_XPOSITION": "横方向",
+    "SENSING_OF_YPOSITION": "縦方向",
     "SENSING_OF_DIRECTION": "向き",
     "SENSING_OF_COSTUMENUMBER": "コスチューム #",
     "SENSING_OF_COSTUMENAME": "コスチューム名",
@@ -209605,10 +209698,10 @@ Blockly.ScratchMsgs.locales["ja-Hira"] =
     "CONTROL_REPEATUNTIL": "%1 までくりかえす",
     "CONTROL_WHILE": "%1 のあいだくりかえす",
     "CONTROL_FOREACH": "%2 のようそを %1 にいれてくりかえす",
-    "CONTROL_STARTASCLONE": "クローンされたとき",
-    "CONTROL_CREATECLONEOF": "%1 のクローンをつくる",
+    "CONTROL_STARTASCLONE": "コピーされたとき",
+    "CONTROL_CREATECLONEOF": "%1 のコピーをつくる",
     "CONTROL_CREATECLONEOF_MYSELF": "じぶんじしん",
-    "CONTROL_DELETETHISCLONE": "このクローンをさくじょする",
+    "CONTROL_DELETETHISCLONE": "このコピーをさくじょする",
     "CONTROL_COUNTER": "カウンター",
     "CONTROL_INCRCOUNTER": "カウンターにたす",
     "CONTROL_CLEARCOUNTER": "カウンターをクリアする",
@@ -209696,27 +209789,27 @@ Blockly.ScratchMsgs.locales["ja-Hira"] =
     "MOTION_TURNRIGHT": "%1 %2 どまわす",
     "MOTION_POINTINDIRECTION": "%1 どにむける",
     "MOTION_POINTTOWARDS": "%1 へむける",
-    "MOTION_POINTTOWARDS_POINTER": "マウスのポインター",
+    "MOTION_POINTTOWARDS_POINTER": "マウスクリック",
     "MOTION_POINTTOWARDS_RANDOM": "どれかのむき",
     "MOTION_GOTO": "%1 へいく",
-    "MOTION_GOTO_POINTER": "マウスのポインター",
+    "MOTION_GOTO_POINTER": "マウスクリック",
     "MOTION_GOTO_RANDOM": "どこかのばしょ",
-    "MOTION_GOTOXY": "xざひょうを %1 、yざひょうを %2 にする",
-    "MOTION_GLIDESECSTOXY": "%1 びょうでxざひょうを %2 に、yざひょうを %3 にかえる",
+    "MOTION_GOTOXY": "よこほうこうを %1 、たてほうこうを %2 にする",
+    "MOTION_GLIDESECSTOXY": "%1 びょうでよこほうこうを %2 に、たてほうこうを %3 にかえる",
     "MOTION_GLIDETO": "%1 びょうで %2 へいく",
-    "MOTION_GLIDETO_POINTER": "マウスのポインター",
+    "MOTION_GLIDETO_POINTER": "マウスクリック",
     "MOTION_GLIDETO_RANDOM": "どこかのばしょ",
-    "MOTION_CHANGEXBY": "xざひょうを %1 ずつかえる",
-    "MOTION_SETX": "xざひょうを %1 にする",
-    "MOTION_CHANGEYBY": "yざひょうを %1 ずつかえる",
-    "MOTION_SETY": "yざひょうを %1 にする",
+    "MOTION_CHANGEXBY": "よこほうこうを %1 ずつかえる",
+    "MOTION_SETX": "よこほうこうを %1 にする",
+    "MOTION_CHANGEYBY": "たてほうこうを %1 ずつかえる",
+    "MOTION_SETY": "たてほうこうを %1 にする",
     "MOTION_IFONEDGEBOUNCE": "もしはしについたら、はねかえる",
     "MOTION_SETROTATIONSTYLE": "かいてんほうほうを %1 にする",
     "MOTION_SETROTATIONSTYLE_LEFTRIGHT": "さゆうのみ",
     "MOTION_SETROTATIONSTYLE_DONTROTATE": "かいてんしない",
     "MOTION_SETROTATIONSTYLE_ALLAROUND": "じゆうにかいてん",
-    "MOTION_XPOSITION": "xざひょう",
-    "MOTION_YPOSITION": "yざひょう",
+    "MOTION_XPOSITION": "よこほうこう",
+    "MOTION_YPOSITION": "たてほうこう",
     "MOTION_DIRECTION": "むき",
     "MOTION_SCROLLRIGHT": "みぎに %1 スクロールする",
     "MOTION_SCROLLUP": "うえに %1 スクロールする",
@@ -209766,19 +209859,19 @@ Blockly.ScratchMsgs.locales["ja-Hira"] =
     "OPERATORS_MATHOP_10EXP": "10 ^",
     "PROCEDURES_DEFINITION": "ていぎ %1",
     "SENSING_TOUCHINGOBJECT": "%1 にふれた",
-    "SENSING_TOUCHINGOBJECT_POINTER": "マウスのポインター",
+    "SENSING_TOUCHINGOBJECT_POINTER": "マウスクリック",
     "SENSING_TOUCHINGOBJECT_EDGE": "はし",
     "SENSING_TOUCHINGCOLOR": "%1 いろにふれた",
     "SENSING_COLORISTOUCHINGCOLOR": "%1 いろが %2 いろにふれた",
     "SENSING_DISTANCETO": "%1 までのきょり",
-    "SENSING_DISTANCETO_POINTER": "マウスのポインター",
+    "SENSING_DISTANCETO_POINTER": "マウスクリック",
     "SENSING_ASKANDWAIT": "%1 ときいてまつ",
     "SENSING_ASK_TEXT": "あなたのなまえはなんですか?",
     "SENSING_ANSWER": "こたえ",
     "SENSING_KEYPRESSED": "%1 キーがおされた",
     "SENSING_MOUSEDOWN": "マウスがおされた",
-    "SENSING_MOUSEX": "マウスのxざひょう",
-    "SENSING_MOUSEY": "マウスのyざひょう",
+    "SENSING_MOUSEX": "マウスのよこほうこう",
+    "SENSING_MOUSEY": "マウスのたてほうこう",
     "SENSING_SETDRAGMODE": "ドラッグ %1 ようにする",
     "SENSING_SETDRAGMODE_DRAGGABLE": "できる",
     "SENSING_SETDRAGMODE_NOTDRAGGABLE": "できない",
@@ -209787,8 +209880,8 @@ Blockly.ScratchMsgs.locales["ja-Hira"] =
     "SENSING_TIMER": "タイマー",
     "SENSING_RESETTIMER": "タイマーをリセット",
     "SENSING_OF": "%2 の %1",
-    "SENSING_OF_XPOSITION": "xざひょう",
-    "SENSING_OF_YPOSITION": "yざひょう",
+    "SENSING_OF_XPOSITION": "よこほうこう",
+    "SENSING_OF_YPOSITION": "たてほうこう",
     "SENSING_OF_DIRECTION": "むき",
     "SENSING_OF_COSTUMENUMBER": "コスチューム #",
     "SENSING_OF_COSTUMENAME": "コスチュームめい",
@@ -307138,10 +307231,10 @@ Blockly.ScratchMsgs.locales["ja"] =
     "CONTROL_REPEATUNTIL": "%1 まで繰り返す",
     "CONTROL_WHILE": "%1 の間繰り返す",
     "CONTROL_FOREACH": "%2 の要素を %1 に入れて繰り返す",
-    "CONTROL_STARTASCLONE": "クローンされたとき",
-    "CONTROL_CREATECLONEOF": "%1 のクローンを作る",
+    "CONTROL_STARTASCLONE": "コピーされたとき",
+    "CONTROL_CREATECLONEOF": "%1 のコピーを作る",
     "CONTROL_CREATECLONEOF_MYSELF": "自分自身",
-    "CONTROL_DELETETHISCLONE": "このクローンを削除する",
+    "CONTROL_DELETETHISCLONE": "このコピーを削除する",
     "CONTROL_COUNTER": "カウンター",
     "CONTROL_INCRCOUNTER": "カウンターに足す",
     "CONTROL_CLEARCOUNTER": "カウンターをクリアする",
@@ -307229,27 +307322,27 @@ Blockly.ScratchMsgs.locales["ja"] =
     "MOTION_TURNRIGHT": "%1 %2 度回す",
     "MOTION_POINTINDIRECTION": "%1 度に向ける",
     "MOTION_POINTTOWARDS": "%1 へ向ける",
-    "MOTION_POINTTOWARDS_POINTER": "マウスのポインター",
+    "MOTION_POINTTOWARDS_POINTER": "マウスクリック",
     "MOTION_POINTTOWARDS_RANDOM": "どれかの向き",
     "MOTION_GOTO": "%1 へ行く",
-    "MOTION_GOTO_POINTER": "マウスのポインター",
+    "MOTION_GOTO_POINTER": "マウスクリック",
     "MOTION_GOTO_RANDOM": "どこかの場所",
-    "MOTION_GOTOXY": "x座標を %1 、y座標を %2 にする",
-    "MOTION_GLIDESECSTOXY": "%1 秒でx座標を %2 に、y座標を %3 に変える",
+    "MOTION_GOTOXY": "横方向を %1 、縦方向を %2 にする",
+    "MOTION_GLIDESECSTOXY": "%1 秒で横方向を %2 に、縦方向を %3 に変える",
     "MOTION_GLIDETO": "%1 秒で %2 へ行く",
-    "MOTION_GLIDETO_POINTER": "マウスのポインター",
+    "MOTION_GLIDETO_POINTER": "マウスクリック",
     "MOTION_GLIDETO_RANDOM": "どこかの場所",
-    "MOTION_CHANGEXBY": "x座標を %1 ずつ変える",
-    "MOTION_SETX": "x座標を %1 にする",
-    "MOTION_CHANGEYBY": "y座標を %1 ずつ変える",
-    "MOTION_SETY": "y座標を %1 にする",
+    "MOTION_CHANGEXBY": "横方向を %1 ずつ変える",
+    "MOTION_SETX": "横方向を %1 にする",
+    "MOTION_CHANGEYBY": "縦方向を %1 ずつ変える",
+    "MOTION_SETY": "縦方向を %1 にする",
     "MOTION_IFONEDGEBOUNCE": "もし端に着いたら、跳ね返る",
     "MOTION_SETROTATIONSTYLE": "回転方法を %1 にする",
     "MOTION_SETROTATIONSTYLE_LEFTRIGHT": "左右のみ",
     "MOTION_SETROTATIONSTYLE_DONTROTATE": "回転しない",
     "MOTION_SETROTATIONSTYLE_ALLAROUND": "自由に回転",
-    "MOTION_XPOSITION": "x座標",
-    "MOTION_YPOSITION": "y座標",
+    "MOTION_XPOSITION": "横方向",
+    "MOTION_YPOSITION": "縦方向",
     "MOTION_DIRECTION": "向き",
     "MOTION_SCROLLRIGHT": "右に %1 スクロールする",
     "MOTION_SCROLLUP": "上に %1 スクロールする",
@@ -307299,19 +307392,19 @@ Blockly.ScratchMsgs.locales["ja"] =
     "OPERATORS_MATHOP_10EXP": "10 ^",
     "PROCEDURES_DEFINITION": "定義 %1",
     "SENSING_TOUCHINGOBJECT": "%1 に触れた",
-    "SENSING_TOUCHINGOBJECT_POINTER": "マウスのポインター",
+    "SENSING_TOUCHINGOBJECT_POINTER": "マウスクリック",
     "SENSING_TOUCHINGOBJECT_EDGE": "端",
     "SENSING_TOUCHINGCOLOR": "%1 色に触れた",
     "SENSING_COLORISTOUCHINGCOLOR": "%1 色が %2 色に触れた",
     "SENSING_DISTANCETO": "%1 までの距離",
-    "SENSING_DISTANCETO_POINTER": "マウスのポインター",
+    "SENSING_DISTANCETO_POINTER": "マウスクリック",
     "SENSING_ASKANDWAIT": "%1 と聞いて待つ",
     "SENSING_ASK_TEXT": "あなたの名前は何ですか?",
     "SENSING_ANSWER": "答え",
     "SENSING_KEYPRESSED": "%1 キーが押された",
     "SENSING_MOUSEDOWN": "マウスが押された",
-    "SENSING_MOUSEX": "マウスのx座標",
-    "SENSING_MOUSEY": "マウスのy座標",
+    "SENSING_MOUSEX": "マウスの横方向",
+    "SENSING_MOUSEY": "マウスの縦方向",
     "SENSING_SETDRAGMODE": "ドラッグ %1 ようにする",
     "SENSING_SETDRAGMODE_DRAGGABLE": "できる",
     "SENSING_SETDRAGMODE_NOTDRAGGABLE": "できない",
@@ -307320,8 +307413,8 @@ Blockly.ScratchMsgs.locales["ja"] =
     "SENSING_TIMER": "タイマー",
     "SENSING_RESETTIMER": "タイマーをリセット",
     "SENSING_OF": "%2 の %1",
-    "SENSING_OF_XPOSITION": "x座標",
-    "SENSING_OF_YPOSITION": "y座標",
+    "SENSING_OF_XPOSITION": "横方向",
+    "SENSING_OF_YPOSITION": "縦方向",
     "SENSING_OF_DIRECTION": "向き",
     "SENSING_OF_COSTUMENUMBER": "コスチューム #",
     "SENSING_OF_COSTUMENAME": "コスチューム名",
@@ -307426,10 +307519,10 @@ Blockly.ScratchMsgs.locales["ja-Hira"] =
     "CONTROL_REPEATUNTIL": "%1 までくりかえす",
     "CONTROL_WHILE": "%1 のあいだくりかえす",
     "CONTROL_FOREACH": "%2 のようそを %1 にいれてくりかえす",
-    "CONTROL_STARTASCLONE": "クローンされたとき",
-    "CONTROL_CREATECLONEOF": "%1 のクローンをつくる",
+    "CONTROL_STARTASCLONE": "コピーされたとき",
+    "CONTROL_CREATECLONEOF": "%1 のコピーをつくる",
     "CONTROL_CREATECLONEOF_MYSELF": "じぶんじしん",
-    "CONTROL_DELETETHISCLONE": "このクローンをさくじょする",
+    "CONTROL_DELETETHISCLONE": "このコピーをさくじょする",
     "CONTROL_COUNTER": "カウンター",
     "CONTROL_INCRCOUNTER": "カウンターにたす",
     "CONTROL_CLEARCOUNTER": "カウンターをクリアする",
@@ -307517,27 +307610,27 @@ Blockly.ScratchMsgs.locales["ja-Hira"] =
     "MOTION_TURNRIGHT": "%1 %2 どまわす",
     "MOTION_POINTINDIRECTION": "%1 どにむける",
     "MOTION_POINTTOWARDS": "%1 へむける",
-    "MOTION_POINTTOWARDS_POINTER": "マウスのポインター",
+    "MOTION_POINTTOWARDS_POINTER": "マウスクリック",
     "MOTION_POINTTOWARDS_RANDOM": "どれかのむき",
     "MOTION_GOTO": "%1 へいく",
-    "MOTION_GOTO_POINTER": "マウスのポインター",
+    "MOTION_GOTO_POINTER": "マウスクリック",
     "MOTION_GOTO_RANDOM": "どこかのばしょ",
-    "MOTION_GOTOXY": "xざひょうを %1 、yざひょうを %2 にする",
-    "MOTION_GLIDESECSTOXY": "%1 びょうでxざひょうを %2 に、yざひょうを %3 にかえる",
+    "MOTION_GOTOXY": "よこほうこうを %1 、たてほうこうを %2 にする",
+    "MOTION_GLIDESECSTOXY": "%1 びょうでよこほうこうを %2 に、たてほうこうを %3 にかえる",
     "MOTION_GLIDETO": "%1 びょうで %2 へいく",
-    "MOTION_GLIDETO_POINTER": "マウスのポインター",
+    "MOTION_GLIDETO_POINTER": "マウスクリック",
     "MOTION_GLIDETO_RANDOM": "どこかのばしょ",
-    "MOTION_CHANGEXBY": "xざひょうを %1 ずつかえる",
-    "MOTION_SETX": "xざひょうを %1 にする",
-    "MOTION_CHANGEYBY": "yざひょうを %1 ずつかえる",
-    "MOTION_SETY": "yざひょうを %1 にする",
+    "MOTION_CHANGEXBY": "よこほうこうを %1 ずつかえる",
+    "MOTION_SETX": "よこほうこうを %1 にする",
+    "MOTION_CHANGEYBY": "たてほうこうを %1 ずつかえる",
+    "MOTION_SETY": "たてほうこうを %1 にする",
     "MOTION_IFONEDGEBOUNCE": "もしはしについたら、はねかえる",
     "MOTION_SETROTATIONSTYLE": "かいてんほうほうを %1 にする",
     "MOTION_SETROTATIONSTYLE_LEFTRIGHT": "さゆうのみ",
     "MOTION_SETROTATIONSTYLE_DONTROTATE": "かいてんしない",
     "MOTION_SETROTATIONSTYLE_ALLAROUND": "じゆうにかいてん",
-    "MOTION_XPOSITION": "xざひょう",
-    "MOTION_YPOSITION": "yざひょう",
+    "MOTION_XPOSITION": "よこほうこう",
+    "MOTION_YPOSITION": "たてほうこう",
     "MOTION_DIRECTION": "むき",
     "MOTION_SCROLLRIGHT": "みぎに %1 スクロールする",
     "MOTION_SCROLLUP": "うえに %1 スクロールする",
@@ -307587,19 +307680,19 @@ Blockly.ScratchMsgs.locales["ja-Hira"] =
     "OPERATORS_MATHOP_10EXP": "10 ^",
     "PROCEDURES_DEFINITION": "ていぎ %1",
     "SENSING_TOUCHINGOBJECT": "%1 にふれた",
-    "SENSING_TOUCHINGOBJECT_POINTER": "マウスのポインター",
+    "SENSING_TOUCHINGOBJECT_POINTER": "マウスクリック",
     "SENSING_TOUCHINGOBJECT_EDGE": "はし",
     "SENSING_TOUCHINGCOLOR": "%1 いろにふれた",
     "SENSING_COLORISTOUCHINGCOLOR": "%1 いろが %2 いろにふれた",
     "SENSING_DISTANCETO": "%1 までのきょり",
-    "SENSING_DISTANCETO_POINTER": "マウスのポインター",
+    "SENSING_DISTANCETO_POINTER": "マウスクリック",
     "SENSING_ASKANDWAIT": "%1 ときいてまつ",
     "SENSING_ASK_TEXT": "あなたのなまえはなんですか?",
     "SENSING_ANSWER": "こたえ",
     "SENSING_KEYPRESSED": "%1 キーがおされた",
     "SENSING_MOUSEDOWN": "マウスがおされた",
-    "SENSING_MOUSEX": "マウスのxざひょう",
-    "SENSING_MOUSEY": "マウスのyざひょう",
+    "SENSING_MOUSEX": "マウスのよこほうこう",
+    "SENSING_MOUSEY": "マウスのたてほうこう",
     "SENSING_SETDRAGMODE": "ドラッグ %1 ようにする",
     "SENSING_SETDRAGMODE_DRAGGABLE": "できる",
     "SENSING_SETDRAGMODE_NOTDRAGGABLE": "できない",
@@ -307608,8 +307701,8 @@ Blockly.ScratchMsgs.locales["ja-Hira"] =
     "SENSING_TIMER": "タイマー",
     "SENSING_RESETTIMER": "タイマーをリセット",
     "SENSING_OF": "%2 の %1",
-    "SENSING_OF_XPOSITION": "xざひょう",
-    "SENSING_OF_YPOSITION": "yざひょう",
+    "SENSING_OF_XPOSITION": "よこほうこう",
+    "SENSING_OF_YPOSITION": "たてほうこう",
     "SENSING_OF_DIRECTION": "むき",
     "SENSING_OF_COSTUMENUMBER": "コスチューム #",
     "SENSING_OF_COSTUMENAME": "コスチュームめい",
@@ -363373,8 +363466,8 @@ __webpack_require__.r(__webpack_exports__);
     "gui.libraryTags.stories": "物語",
     "gui.libraryTags.letters": "文字",
     "gui.opcodeLabels.direction": "向き",
-    "gui.opcodeLabels.xposition": "x座標",
-    "gui.opcodeLabels.yposition": "y座標",
+    "gui.opcodeLabels.xposition": "横方向",
+    "gui.opcodeLabels.yposition": "縦方向",
     "gui.opcodeLabels.size": "大きさ",
     "gui.opcodeLabels.costumename": "コスチューム名",
     "gui.opcodeLabels.costumenumber": "コスチュームの番号",
@@ -364226,8 +364319,8 @@ __webpack_require__.r(__webpack_exports__);
     "gui.libraryTags.stories": "ものがたり",
     "gui.libraryTags.letters": "もじ",
     "gui.opcodeLabels.direction": "むき",
-    "gui.opcodeLabels.xposition": "xざひょう",
-    "gui.opcodeLabels.yposition": "yざひょう",
+    "gui.opcodeLabels.xposition": "よこほうこう",
+    "gui.opcodeLabels.yposition": "たてほうこう",
     "gui.opcodeLabels.size": "おおきさ",
     "gui.opcodeLabels.costumename": "コスチュームめい",
     "gui.opcodeLabels.costumenumber": "コスチュームのばんごう",
